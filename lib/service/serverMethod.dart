@@ -144,7 +144,7 @@ Future<ResponseModel<List<dynamic>>> getMusicListByClassifyIdService(
     // 参数名必须是 categoryId（后端按此名取值），原来传 classifyId 会导致
     // 后端取不到分类 ID 而返回空列表。
     Response response = await dio.get(
-        "${servicePath['getMusicListByClassifyId']}?categoryId=$classifyId&pageNum=$pageNum&pageSize=$pageSize");
+        "${servicePath['getMusicListByCategoryId']}?categoryId=$classifyId&pageNum=$pageNum&pageSize=$pageSize");
     return ResponseModel.fromJson(response.data);
   } catch (e) {
     print('ERROR:======>${e}');
