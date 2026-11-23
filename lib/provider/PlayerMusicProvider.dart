@@ -140,6 +140,18 @@ class PlayerMusicProvider with ChangeNotifier {
     notifyListeners();
   }
 
+  ///  @desc 单曲循环：重新播放当前歌曲，并再上报一次播放记录
+  ///  @data 2026-11-20 21:30
+  ///  @author wuwenqiang
+  void repeatPlayMusic(){
+    if(_musicModel == null) return;
+    _playing = true;
+    insertMusicRecordService(MusicRecordModel(musicId: _musicModel!.id,version: _version,device: _device,platform:_platform));// 插入播放记录
+    LocalStorageUtils.setPlayMusic(_musicModel!);
+    _player.play(UrlSource(HOST + _musicModel!.localPlayUrl));
+    notifyListeners();
+  }
+
   get classifyName => _classifyName;
 
   get playing => _playing;

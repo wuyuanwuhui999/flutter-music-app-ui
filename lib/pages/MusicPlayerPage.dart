@@ -576,7 +576,12 @@ class MusicPlayerPageState extends State<MusicPlayerPage>
     });
     onPlayerCompletionListener =
         provider.player.onPlayerComplete.listen((event) {
-      useNextMusic(); // 切换下一首
+      if (provider.loopMode == LoopModeEnum.REPEAT) {
+        // 单曲循环：重播当前歌曲，每播放一次上报一次播放记录
+        provider.repeatPlayMusic();
+      } else {
+        useNextMusic(); // 切换下一首
+      }
     });
     onPositionChangedListener =
         provider.player.onPositionChanged.listen((Duration d) {
