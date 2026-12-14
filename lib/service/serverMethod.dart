@@ -133,6 +133,19 @@ Future<ResponseModel<List>> getMusicClassifyService() async {
   }
 }
 
+///@description: 获取歌曲详情（播放地址、总时长、是否试听）
+/// 列表接口已不返回 localPlayUrl/playUrl，播放地址统一走本接口
+Future<ResponseModel<dynamic>> getMusicDetailService(int musicId) async {
+  try {
+    Response response = await dio
+        .get("${servicePath['getMusicDetail']}?musicId=$musicId");
+    return ResponseModel.fromJson(response.data);
+  } catch (e) {
+    print('ERROR:======>${e}');
+    return ResponseModel.fromJson(null);
+  }
+}
+
 ///@author: wuwenqiang
 ///@description: 获取分类音乐列表
 /// @date: 2023-05-25 22:45

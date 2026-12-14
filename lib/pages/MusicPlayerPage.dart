@@ -12,7 +12,6 @@ import '../theme/ThemeSize.dart';
 import '../provider/PlayerMusicProvider.dart';
 import '../model/MusicModel.dart';
 import '../common/config.dart';
-import '../common/constant.dart';
 import '../utils/common.dart';
 import '../component/CommentComponent.dart';
 import '../component/FavoriteComponent.dart';
@@ -45,9 +44,9 @@ class MusicPlayerPageState extends State<MusicPlayerPage>
     LoopModeEnum.REPEAT: "lib/assets/images/icon_music_loop.png",
     LoopModeEnum.RANDOM: "lib/assets/images/icon_music_random.png"
   };
-  StreamSubscription? onDurationChangedListener; // 监听总时长
   StreamSubscription? onPositionChangedListener; // 监听播放进度
   StreamSubscription? onPlayerCompletionListener; // 监听播放完成
+  int skippedCount = 0; // 连续跳过不可播放歌曲的次数，防止死循环
   late PlayerMusicProvider provider;
   bool loading = false;
   bool isFavorite = false; // 是否已经收藏
@@ -86,7 +85,6 @@ class MusicPlayerPageState extends State<MusicPlayerPage>
   @override
   void didPop() {
     super.didPop();
-    onDurationChangedListener?.cancel(); // 取消监听音乐播放时长
     onPositionChangedListener?.cancel(); // 取消监听音乐播放进度
   }
 
@@ -94,7 +92,6 @@ class MusicPlayerPageState extends State<MusicPlayerPage>
   void dispose() {
     super.dispose();
     // 移除监听订阅
-    onDurationChangedListener?.cancel(); // 取消监听音乐播放时长
     onPositionChangedListener?.cancel(); // 取消监听音乐播放进度
     // MyApp.routeObserver.unsubscribe(this);
     _repeatController.dispose();
@@ -563,24 +560,18 @@ class MusicPlayerPageState extends State<MusicPlayerPage>
     );
   }
 
-  /// 播放音乐
+  /// 播放音乐：先调 getMusicDetail 取播放地址、总时长、是否试听，再播放
   void usePlay() async {
-    onDurationChangedListener?.cancel(); // 恢复监听音乐播放时长
     onPositionChangedListener?.cancel(); // 恢复监听音乐播放进度
     onPlayerCompletionListener?.cancel();
-    onDurationChangedListener =
-        provider.player.onDurationChanged.listen((Duration d) {
-      setState(() {
-        totalSec = d.inSeconds;
-      });
-    });
     onPlayerCompletionListener =
         provider.player.onPlayerComplete.listen((event) {
-      if (provider.loopMode == LoopModeEnum.REPEAT) {
-        // 单曲循环：重播当前歌曲，每播放一次上报一次播放记录
+      if (!provider.isPreview && provider.loopMode == LoopModeEnum.REPEAT) {
+        // 单曲循环：重播当前歌曲，复用已取到的播放地址，每播放一次上报一次播放记录
         provider.repeatPlayMusic();
       } else {
-        useNextMusic(); // 切换下一首
+        // 试听歌曲（可能只有总时长的一半）播完直接下一首；其它模式也切下一首
+        useNextMusic();
       }
     });
     onPositionChangedListener =
@@ -588,14 +579,22 @@ class MusicPlayerPageState extends State<MusicPlayerPage>
       setState(() {
         playProgress = d.inMilliseconds;
         duration = d.inSeconds;
-        sliderValue = (duration / totalSec) * 100;
+        sliderValue = totalSec > 0 ? (duration / totalSec) * 100 : 0;
       });
     });
-    final result = await provider.player
-        .play(UrlSource(HOST + provider.musicModel.localPlayUrl));
-    if (result == null) {
-      provider.setPlaying(true);
+    bool ok = await provider.playCurrentMusic();
+    if (!ok) {
+      // 详情拿不到 / duration 为空：跳过这首歌
+      if (skippedCount < provider.musicList.length && provider.musicList.length > 1) {
+        skippedCount++;
+        if (mounted) useNextMusic();
+      }
+      return;
     }
+    skippedCount = 0;
+    totalSec = provider.duration ?? 0; // 总时长用详情返回的 duration，不再从音频地址获取
+    if (!mounted) return;
+    setState(() {});
   }
 
   ///@author: wuwenqiang
@@ -626,6 +625,7 @@ class MusicPlayerPageState extends State<MusicPlayerPage>
     }
     provider.setPlayIndex(currentPlayIndex);
     useIsMusicFavorite();
+    usePlay(); // 切歌后重新取详情并播放
   }
 
   void useIsMusicFavorite() {
@@ -653,5 +653,6 @@ class MusicPlayerPageState extends State<MusicPlayerPage>
     }
     useIsMusicFavorite();
     provider.setPlayIndex(currentPlayIndex);
+    usePlay(); // 切歌后重新取详情并播放
   }
 }

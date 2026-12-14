@@ -24,6 +24,9 @@ class MusicModel extends ClassMusicParamsModel{
   String cover; // 歌曲图片
   String playUrl; // 网络播放地址
   String localPlayUrl; // 本地播放地址
+  int? duration; // 歌曲总时长（秒），由 getMusicDetail 下发
+  bool? isPreview; // 是否试听（非会员播放会员歌曲时下发试听地址）
+  int? needVip; // 是否需要会员：1=会员专享
   String? sourceName; // 歌曲来源
   String? sourceUrl; // 来源地址
   String? createTime; // 创建时间
@@ -55,6 +58,9 @@ class MusicModel extends ClassMusicParamsModel{
         required this.cover, // 歌曲图片
         required this.playUrl, // 网络播放地址
         required this.localPlayUrl, // 本地播放地址
+        this.duration, // 歌曲总时长（秒）
+        this.isPreview, // 是否试听
+        this.needVip, // 是否需要会员
         this.sourceName, // 歌曲来源
         this.sourceUrl, // 来源地址
         this.createTime, // 创建时间
@@ -97,6 +103,9 @@ class MusicModel extends ClassMusicParamsModel{
         cover: json["cover"] ?? "",
         playUrl: json["playUrl"] ?? "",
         localPlayUrl: json["localPlayUrl"] ?? "",
+        duration: _toInt(json["duration"]),
+        isPreview: _toBool(json["isPreview"]),
+        needVip: _toInt(json["needVip"]),
         sourceName: json["sourceName"],
         sourceUrl: json["sourceUrl"],
         createTime: json["createTime"],
@@ -114,6 +123,15 @@ class MusicModel extends ClassMusicParamsModel{
     if (v is int) return v;
     if (v is num) return v.toInt();
     if (v is String) return int.tryParse(v.trim());
+    return null;
+  }
+
+  /// 宽松地把后端返回值转成 bool?，兼容 true/false、1/0、"1"/"true"、null。
+  static bool? _toBool(dynamic v) {
+    if (v == null) return null;
+    if (v is bool) return v;
+    if (v is num) return v != 0;
+    if (v is String) return v.trim() == '1' || v.trim().toLowerCase() == 'true';
     return null;
   }
 
@@ -140,6 +158,9 @@ class MusicModel extends ClassMusicParamsModel{
       "cover": musicModel.cover,
       "playUrl": musicModel.playUrl,
       "localPlayUrl": musicModel.localPlayUrl,
+      "duration": musicModel.duration,
+      "isPreview": musicModel.isPreview,
+      "needVip": musicModel.needVip,
       "sourceName": musicModel.sourceName,
       "sourceUrl": musicModel.sourceUrl,
       "createTime": musicModel.createTime,

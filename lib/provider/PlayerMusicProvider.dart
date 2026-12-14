@@ -3,6 +3,7 @@ import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:audioplayers/audioplayers.dart';
 import '../utils/LocalStorageUtils.dart';
+import '../utils/HttpUtil.dart';
 import '../common/constant.dart';
 import '../service/serverMethod.dart';
 import '../model/MusicModel.dart';
@@ -24,6 +25,10 @@ class PlayerMusicProvider with ChangeNotifier {
   int _playIndex = 0; // 音乐播放的下标
   String _classifyName = '';// 分类的名称
   LoopModeEnum _loopMode = LoopModeEnum.ORDER;
+  String _localPlayUrl = ''; // 播放地址（由 getMusicDetail 下发，可能是试听地址）
+  int? _duration; // 当前歌曲总时长（秒），由 getMusicDetail 下发
+  bool _isPreview = false; // 当前歌曲是否是试听
+  int? _detailMusicId; // 已拿到详情的歌曲id，重复播放同一首歌不再请求
   late String _version;
   late String _device;
   final String _platform = '${Platform.operatingSystem} ${Platform.operatingSystemVersion}';
@@ -36,19 +41,67 @@ class PlayerMusicProvider with ChangeNotifier {
     _device = device;
   }
 
+  ///  @desc 清空当前歌曲的播放详情，切歌/换歌后需要重新请求 getMusicDetail
+  void _resetMusicDetail() {
+    _detailMusicId = null;
+    _localPlayUrl = '';
+    _duration = null;
+    _isPreview = false;
+  }
+
+  ///  @desc 获取当前歌曲详情：播放地址、总时长、是否试听
+  ///         列表接口不返回 localPlayUrl，这里统一取；同一首歌重复播放复用结果
+  ///  @return false 表示详情无效（duration 为空或没有播放地址），调用方应跳过这首歌
+  Future<bool> loadMusicDetail() async {
+    MusicModel? music = _musicModel;
+    if (music == null) return false;
+    if (_detailMusicId == music.id && _localPlayUrl.isNotEmpty) return true;
+    ResponseModel<dynamic> res = await getMusicDetailService(music.id);
+    if (music.id != _musicModel?.id) return false; // 请求期间已经切歌
+    if (res.status != SUCCESS || res.data == null) return false;
+    MusicModel detail = MusicModel.fromJson(res.data);
+    // duration 为空、没有播放地址：跳过这首歌
+    if (detail.duration == null || detail.duration! <= 0) return false;
+    if (detail.localPlayUrl.isEmpty) return false;
+    _detailMusicId = music.id;
+    _localPlayUrl = detail.localPlayUrl;
+    _duration = detail.duration;
+    _isPreview = detail.isPreview ?? false;
+    music.duration = detail.duration;
+    music.isPreview = detail.isPreview;
+    notifyListeners();
+    return true;
+  }
+
+  ///  @desc 获取详情并播放当前歌曲（试听歌曲的 localPlayUrl 就是试听地址）
+  ///  @return false 表示当前歌曲不可播放，调用方应切下一首
+  Future<bool> playCurrentMusic() async {
+    MusicModel? music = _musicModel;
+    if (music == null) return false;
+    bool ok = await loadMusicDetail();
+    if (!ok) return false;
+    _playing = true;
+    insertMusicRecordService(MusicRecordModel(musicId: music.id,version: _version,device: _device,platform:_platform));// 插入播放记录
+    LocalStorageUtils.setPlayMusic(music);
+    _player.play(UrlSource(HOST + _localPlayUrl));
+    notifyListeners();
+    return true;
+  }
+
   ///  @desc 设置正在播放额音乐
   ///  @data 2023-11-15 21:51
   ///  @author wuwenqiang
   void setPlayMusic(MusicModel musicModel, bool playing) {
     _musicModel = musicModel;
     _playing = playing;
+    _resetMusicDetail(); // 换歌后重新获取详情
     if (_musicList.isNotEmpty) {
       // 正在播放的列表
       _playIndex = _musicList.indexWhere((element) => element.id == _musicModel?.id);
     }
     _playMusicList = <MusicModel>[];
     removeMusic();
-    if(playing)insertMusicRecordService(MusicRecordModel(musicId: _musicModel!.id,version: _version,device: _device,platform:_platform));// 插入播放记录
+    // 播放记录在真正取到详情并播放时插入（playCurrentMusic / repeatPlayMusic）
     LocalStorageUtils.setPlayMusic(_musicModel!);
     notifyListeners();
   }
@@ -83,10 +136,10 @@ class PlayerMusicProvider with ChangeNotifier {
     _unPlayMusicList =  List.from(musicList);
     _playing = true;
     _playIndex = index;
+    _resetMusicDetail(); // 换歌后重新获取详情
     LocalStorageUtils.setPlayMusic(_musicModel!);
     LocalStorageUtils.setMusicList(_musicList);
     LocalStorageUtils.setClassifyName(_classifyName);
-    insertMusicRecordService(MusicRecordModel(musicId: _musicModel!.id,version: _version,device: _device,platform:_platform));
     notifyListeners();
   }
 
@@ -120,16 +173,15 @@ class PlayerMusicProvider with ChangeNotifier {
     notifyListeners();
   }
 
-  ///  @desc 设置上一首获取下一首
+  ///  @desc 切换歌曲（不直接播放，由播放页 usePlay 取详情后播放）
   ///  @data 2023-11-17 21:47
   ///  @author wuwenqiang
   void setPlayIndex(int playIndex){
     if(playIndex <= _musicList.length - 1 && playIndex >= 0){
       _musicModel = _musicList[playIndex];
       _playIndex = playIndex;
-      insertMusicRecordService(MusicRecordModel(musicId: _musicModel!.id,version: _version,device: _device,platform:_platform));
+      _resetMusicDetail(); // 新歌需要重新请求 getMusicDetail
       LocalStorageUtils.setPlayMusic(_musicModel!);
-      _player.play(UrlSource(HOST + _musicModel!.localPlayUrl));
       removeMusic();
       notifyListeners();
     }
@@ -144,11 +196,12 @@ class PlayerMusicProvider with ChangeNotifier {
   ///  @data 2026-11-20 21:30
   ///  @author wuwenqiang
   void repeatPlayMusic(){
-    if(_musicModel == null) return;
+    // 重复播放当前歌曲：直接用已缓存的播放地址，不再请求 getMusicDetail
+    if(_musicModel == null || _localPlayUrl.isEmpty) return;
     _playing = true;
     insertMusicRecordService(MusicRecordModel(musicId: _musicModel!.id,version: _version,device: _device,platform:_platform));// 插入播放记录
     LocalStorageUtils.setPlayMusic(_musicModel!);
-    _player.play(UrlSource(HOST + _musicModel!.localPlayUrl));
+    _player.play(UrlSource(HOST + _localPlayUrl));
     notifyListeners();
   }
 
@@ -165,6 +218,12 @@ class PlayerMusicProvider with ChangeNotifier {
   get musicList => _musicList;
 
   get loopMode => _loopMode;
+
+  get localPlayUrl => _localPlayUrl;
+
+  get duration => _duration;
+
+  get isPreview => _isPreview;
 
   get unPlayMusicList => _unPlayMusicList;
 

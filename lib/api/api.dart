@@ -12,6 +12,7 @@ const servicePath = {
   'getKeywordMusic': '/service/music/getKeywordMusic',//获取搜索关键词
   'getMusicClassify': '/service/music/getMusicCategory',//获取分类歌曲（后端实际路由名为 getMusicCategory）
   'getMusicListByCategoryId': '/service/music/getMusicListByCategoryId',//获取分类音乐列表
+  'getMusicDetail': '/service/music/getMusicDetail',//获取歌曲详情（播放地址、总时长、是否试听）
   'getMusicAuthorListByCategoryId': '/service/music/getMusicAuthorListByCategoryId',// 获取歌手列表
   'getCircleListByType': '/service/circle/getCircleListByType',// 获取歌手列表
   'getMusicPlayMenu': '/service/music/getMusicPlayMenu',// 获取我的歌单
