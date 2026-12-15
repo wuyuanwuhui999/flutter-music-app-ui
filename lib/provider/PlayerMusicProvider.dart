@@ -60,15 +60,19 @@ class PlayerMusicProvider with ChangeNotifier {
     if (music.id != _musicModel?.id) return false; // 请求期间已经切歌
     if (res.status != SUCCESS || res.data == null) return false;
     MusicModel detail = MusicModel.fromJson(res.data);
-    // duration 为空、没有播放地址：跳过这首歌
+    // duration 为空：跳过这首歌
     if (detail.duration == null || detail.duration! <= 0) return false;
-    if (detail.localPlayUrl.isEmpty) return false;
+    // localPlayUrl 为空表示这首歌需要会员且当前用户不是会员，用试听地址 localPreviewUrl 播放
+    bool isPreview = detail.localPlayUrl.isEmpty;
+    String playUrl =
+        isPreview ? detail.localPreviewUrl : detail.localPlayUrl;
+    if (playUrl.isEmpty) return false; // 完整地址和试听地址都为空：跳过这首歌
     _detailMusicId = music.id;
-    _localPlayUrl = detail.localPlayUrl;
+    _localPlayUrl = playUrl;
     _duration = detail.duration;
-    _isPreview = detail.isPreview ?? false;
+    _isPreview = isPreview || (detail.isPreview ?? false);
     music.duration = detail.duration;
-    music.isPreview = detail.isPreview;
+    music.isPreview = _isPreview;
     notifyListeners();
     return true;
   }

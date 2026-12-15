@@ -24,6 +24,7 @@ class MusicModel extends ClassMusicParamsModel{
   String cover; // 歌曲图片
   String playUrl; // 网络播放地址
   String localPlayUrl; // 本地播放地址
+  String localPreviewUrl; // 本地试听地址（localPlayUrl 为空时用它）
   int? duration; // 歌曲总时长（秒），由 getMusicDetail 下发
   bool? isPreview; // 是否试听（非会员播放会员歌曲时下发试听地址）
   int? needVip; // 是否需要会员：1=会员专享
@@ -58,6 +59,7 @@ class MusicModel extends ClassMusicParamsModel{
         required this.cover, // 歌曲图片
         required this.playUrl, // 网络播放地址
         required this.localPlayUrl, // 本地播放地址
+        this.localPreviewUrl = "", // 本地试听地址
         this.duration, // 歌曲总时长（秒）
         this.isPreview, // 是否试听
         this.needVip, // 是否需要会员
@@ -103,6 +105,7 @@ class MusicModel extends ClassMusicParamsModel{
         cover: json["cover"] ?? "",
         playUrl: json["playUrl"] ?? "",
         localPlayUrl: json["localPlayUrl"] ?? "",
+        localPreviewUrl: json["localPreviewUrl"] ?? "",
         duration: _toInt(json["duration"]),
         isPreview: _toBool(json["isPreview"]),
         needVip: _toInt(json["needVip"]),
@@ -158,6 +161,7 @@ class MusicModel extends ClassMusicParamsModel{
       "cover": musicModel.cover,
       "playUrl": musicModel.playUrl,
       "localPlayUrl": musicModel.localPlayUrl,
+      "localPreviewUrl": musicModel.localPreviewUrl,
       "duration": musicModel.duration,
       "isPreview": musicModel.isPreview,
       "needVip": musicModel.needVip,
