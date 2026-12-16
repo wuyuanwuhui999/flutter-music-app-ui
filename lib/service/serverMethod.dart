@@ -146,6 +146,17 @@ Future<ResponseModel<dynamic>> getMusicDetailService(int musicId) async {
   }
 }
 
+///@description: 查询当前用户会员情况（套餐/到期时间/是否会员/是否过期）
+Future<ResponseModel<dynamic>> getUserVipInfoService() async {
+  try {
+    Response response = await dio.get(servicePath['getUserVipInfo']!);
+    return ResponseModel.fromJson(response.data);
+  } catch (e) {
+    print('ERROR:======>${e}');
+    return ResponseModel.fromJson(null);
+  }
+}
+
 ///@author: wuwenqiang
 ///@description: 获取分类音乐列表
 /// @date: 2023-05-25 22:45

@@ -16,6 +16,7 @@ import '../theme/ThemeSize.dart';
 import '../theme/ThemeColors.dart';
 import '../common/constant.dart';
 import '../model/MusicModel.dart';
+import '../model/VipInfoModel.dart';
 import '../component/MusicTitleComponent.dart';
 import '../utils/common.dart';
 
@@ -42,6 +43,8 @@ class _MusicUserPageState extends State<MusicUserPage>
   int totalLikeMusic = 0; // 喜欢的歌曲总数
   int totalFavoriteAuthor = 0; // 喜欢的歌手总数
   int totalRecord = 0; // 播放记录总数
+  VipInfoModel? vipInfo; // 当前用户会员信息
+  int vipDays = 0; // 会员剩余天数（未过期）/ 已过期天数（已过期）
 
   @override
   void initState() {
@@ -50,6 +53,76 @@ class _MusicUserPageState extends State<MusicUserPage>
     useMusicLike();
     useMusicRecord();
     useFavoriteAuthor();
+    useVipInfo();
+  }
+
+  ///@author: wuwenqiang
+  ///@description: 当前用户会员信息
+  ///@date: 2026-12-16 22:50
+  Future<void> useVipInfo() async {
+    await getUserVipInfoService().then((value) {
+      if (!mounted) return;
+      setState(() {
+        vipInfo = value.data == null ? null : VipInfoModel.fromJson(value.data);
+        vipDays = calcVipDays();
+      });
+    });
+  }
+
+  ///@author: wuwenqiang
+  ///@description: 会员到期时间，null 表示不是当前用户会员
+  ///@date: 2026-12-16 22:50
+  DateTime? get vipExpireDate {
+    String? expireTime = vipInfo?.expireTime;
+    if (expireTime == null || expireTime.isEmpty) return null;
+    return DateTime.tryParse(expireTime.replaceFirst(' ', 'T'));
+  }
+
+  ///@author: wuwenqiang
+  ///@description: 会员是否有效：到期时间晚于当前时间
+  ///@date: 2026-12-16 22:50
+  bool get isVipActive {
+    DateTime? expireDate = vipExpireDate;
+    if (expireDate == null) return false;
+    return expireDate.isAfter(DateTime.now());
+  }
+
+  ///@author: wuwenqiang
+  ///@description: 剩余天数（未过期）/ 已过期天数（已过期），不足一天按一天算
+  ///@date: 2026-12-16 22:50
+  int calcVipDays() {
+    DateTime? expireDate = vipExpireDate;
+    if (expireDate == null) return 0;
+    const int oneDay = 24 * 60 * 60 * 1000;
+    return (expireDate.difference(DateTime.now()).inMilliseconds.abs() / oneDay)
+        .ceil();
+  }
+
+  ///@author: wuwenqiang
+  ///@description: 会员天数标签文案
+  ///@date: 2026-12-16 22:50
+  String vipDayLabel() {
+    if (vipInfo?.isForever == 1) return '永久会员';
+    return isVipActive ? '剩余$vipDays天' : '已过期$vipDays天';
+  }
+
+  ///@author: wuwenqiang
+  ///@description: 会员标签：激活态用 primary，未激活/已过期用 gray
+  ///@date: 2026-12-16 22:50
+  Widget buildVipTag(String text, double leftMargin) {
+    Color tagColor = isVipActive ? ThemeColors.primary : ThemeColors.gray;
+    return Container(
+      margin: EdgeInsets.only(left: leftMargin),
+      padding: EdgeInsets.symmetric(horizontal: ThemeSize.miniMargin),
+      decoration: BoxDecoration(
+        border: Border.all(color: tagColor, width: 1),
+        borderRadius: BorderRadius.circular(ThemeSize.minBtnRadius),
+      ),
+      child: Text(text,
+          maxLines: 1,
+          style: TextStyle(
+              fontSize: ThemeSize.smallFont - 3, color: tagColor)),
+    );
   }
 
   ///@author: wuwenqiang
@@ -229,13 +302,31 @@ class _MusicUserPageState extends State<MusicUserPage>
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text(userInfo.username,
-                      style: TextStyle(fontSize: ThemeSize.bigFont)),
+                  Row(
+                    crossAxisAlignment: CrossAxisAlignment.center,
+                    children: [
+                      Flexible(
+                        child: Text(userInfo.username,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(fontSize: ThemeSize.bigFont)),
+                      ),
+                      // expireTime 为空表示不是当前用户会员，不显示会员标签
+                      if (vipExpireDate != null) ...[
+                        buildVipTag('VIP', ThemeSize.miniMargin),
+                        buildVipTag(vipDayLabel(), ThemeSize.miniMargin)
+                      ]
+                    ],
+                  ),
                   SizedBox(height: ThemeSize.smallMargin),
                   Text(userInfo.sign ?? "",
                       style: TextStyle(color: ThemeColors.subTitle))
                 ],
               )),
+          // 购买图标：样式与编辑图标相同，暂不处理点击
+          Image.asset("lib/assets/images/icon_shop.png",
+              width: ThemeSize.middleIcon, height: ThemeSize.middleIcon),
+          SizedBox(width: ThemeSize.smallMargin),
           InkWell(
             onTap: () {
               Routes.router.navigateTo(context, '/UserPage');
