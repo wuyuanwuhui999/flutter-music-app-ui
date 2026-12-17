@@ -18,6 +18,7 @@ import '../common/constant.dart';
 import '../model/MusicModel.dart';
 import '../model/VipInfoModel.dart';
 import '../component/MusicTitleComponent.dart';
+import '../component/VipPackageDialog.dart';
 import '../utils/common.dart';
 
 class MusicUserPage extends StatefulWidget {
@@ -67,6 +68,20 @@ class _MusicUserPageState extends State<MusicUserPage>
         vipDays = calcVipDays();
       });
     });
+  }
+
+  ///@author: wuwenqiang
+  ///@description: 打开购买套餐弹窗，支付成功后重新获取会员信息
+  ///@date: 2026-12-17 21:40
+  Future<void> useVipPackage() async {
+    bool? paid = await showDialog<bool>(
+      context: context,
+      barrierDismissible: false,
+      builder: (BuildContext context) => const VipPackageDialog(),
+    );
+    if (paid == true) {
+      useVipInfo();
+    }
   }
 
   ///@author: wuwenqiang
@@ -323,9 +338,12 @@ class _MusicUserPageState extends State<MusicUserPage>
                       style: TextStyle(color: ThemeColors.subTitle))
                 ],
               )),
-          // 购买图标：样式与编辑图标相同，暂不处理点击
-          Image.asset("lib/assets/images/icon_shop.png",
-              width: ThemeSize.middleIcon, height: ThemeSize.middleIcon),
+          // 购买图标：样式与编辑图标相同，点击打开购买套餐弹窗
+          InkWell(
+            onTap: useVipPackage,
+            child: Image.asset("lib/assets/images/icon_shop.png",
+                width: ThemeSize.middleIcon, height: ThemeSize.middleIcon),
+          ),
           SizedBox(width: ThemeSize.smallMargin),
           InkWell(
             onTap: () {

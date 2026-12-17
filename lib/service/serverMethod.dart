@@ -157,6 +157,41 @@ Future<ResponseModel<dynamic>> getUserVipInfoService() async {
   }
 }
 
+///@description: 查询会员套餐列表（只返回上架套餐）
+Future<ResponseModel<List>> getVipPackageListService() async {
+  try {
+    Response response = await dio.get(servicePath['getVipPackageList']!);
+    return ResponseModel.fromJson(response.data);
+  } catch (e) {
+    print('ERROR:======>${e}');
+    return ResponseModel.fromJson(null);
+  }
+}
+
+///@description: 创建会员订单（只下单，不改变会员状态）
+Future<ResponseModel<dynamic>> createVipOrderService(int packageId) async {
+  try {
+    Response response =
+        await dio.post("${servicePath['createVipOrder']}?packageId=$packageId");
+    return ResponseModel.fromJson(response.data);
+  } catch (e) {
+    print('ERROR:======>${e}');
+    return ResponseModel.fromJson(null);
+  }
+}
+
+///@description: 支付会员订单（mock 支付，支付成功后开通/续费会员）
+Future<ResponseModel<dynamic>> payVipOrderService(String orderNo) async {
+  try {
+    Response response =
+        await dio.post("${servicePath['payVipOrder']}?orderNo=$orderNo");
+    return ResponseModel.fromJson(response.data);
+  } catch (e) {
+    print('ERROR:======>${e}');
+    return ResponseModel.fromJson(null);
+  }
+}
+
 ///@author: wuwenqiang
 ///@description: 获取分类音乐列表
 /// @date: 2023-05-25 22:45
