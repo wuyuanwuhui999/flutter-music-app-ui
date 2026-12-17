@@ -47,6 +47,7 @@ class _VipPayConfirmDialogState extends State<VipPayConfirmDialog> {
   Widget build(BuildContext context) {
     return DialogComponent(
       title: '确认支付',
+      topMarginRatio: 0.55, // 与购买套餐弹窗一致，高度约为屏幕的 45%
       content: Column(
         children: [
           Expanded(
