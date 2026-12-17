@@ -141,6 +141,7 @@ class _VipPackageDialogState extends State<VipPackageDialog> {
   Widget build(BuildContext context) {
     return DialogComponent(
       title: '购买套餐',
+      topMarginRatio: 0.55, // 弹窗高度约为屏幕的 45%，比默认 0.2（80% 高）矮一些
       content: Column(
         children: [
           Expanded(
