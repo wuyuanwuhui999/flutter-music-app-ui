@@ -230,9 +230,13 @@ class _SearchMusicPageState extends State<MusicSearchPage> {
                       Text(searchMode == 'smart' ? '智能搜索' : '普通搜索',
                           style: TextStyle(fontSize: ThemeSize.middleFont)),
                       SizedBox(width: ThemeSize.miniMargin),
-                      Image.asset("lib/assets/images/icon_down.png",
-                          width: ThemeSize.smallIcon * 0.7,
-                          height: ThemeSize.smallIcon * 0.7)
+                      // 与模型名称右边的箭头保持一致：icon_arrow.png 顺时针旋转90度
+                      RotatedBox(
+                          quarterTurns: 1,
+                          child: Image.asset(
+                              "lib/assets/images/icon_arrow.png",
+                              width: ThemeSize.smallIcon,
+                              height: ThemeSize.smallIcon))
                     ],
                   ),
                 ),
