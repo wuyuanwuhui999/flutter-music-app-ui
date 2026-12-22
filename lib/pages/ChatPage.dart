@@ -84,7 +84,7 @@ class ChatPageState extends State<ChatPage> {
       print(models);
       setState(() {
         modelList = models;
-        activeModel = models.first; // 确保首次赋值
+        activeModel = models.isNotEmpty ? models.first : activeModel;
       });
     });
     userInfoProvider = Provider.of<UserInfoProvider>(context, listen: false);

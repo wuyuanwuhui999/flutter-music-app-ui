@@ -20,4 +20,6 @@ const MAX_FAVORITE_NUMBER = 500; // 收藏夹最大数量
 
 const PAGE_SIZE = 20;// 每页数量
 
+const COMPANY_ID = '99e1428abccb11f1a63efea5404fce1b';// 智能搜索/模型列表所属企业id
+
 const MUSIC_SEARCH_NAME = 'MUSIC_SEARCH_NAME';// 音乐搜查

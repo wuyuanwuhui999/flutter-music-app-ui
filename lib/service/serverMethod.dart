@@ -2,6 +2,7 @@ import 'dart:async';
 import 'package:dio/dio.dart';
 import '../model/CircleModel.dart';
 import '../common/config.dart';
+import '../common/constant.dart';
 import '../model/CircleLikeModel.dart';
 import '../model/FavoriteDirectoryModel.dart';
 import '../model/MusicRecordModel.dart';
@@ -388,10 +389,16 @@ Future<ResponseModel<List>> queryMusicLikeService(
 ///@description: 搜索
 /// @date: 2024-01-27 16:46
 Future<ResponseModel<List>> searchMusicService(
-    String keyword, int pageNum, int pageSize) async {
+    String keyword, int pageNum, int pageSize,
+    {String searchMode = 'normal', String? modelId}) async {
   try {
-    Response response = await dio.get(
-        "${servicePath['searchMusic']}?keyword=${keyword}&pageNum=${pageNum.toString()}&pageSize=${pageSize.toString()}");
+    String url =
+        "${servicePath['searchMusic']}?keyword=$keyword&pageNum=${pageNum.toString()}&pageSize=${pageSize.toString()}&searchMode=$searchMode";
+    // 智能搜索需要带上模型id
+    if (searchMode == 'smart' && modelId != null && modelId.isNotEmpty) {
+      url = "$url&modelId=$modelId";
+    }
+    Response response = await dio.get(url);
     return ResponseModel.fromJson(response.data);
   } catch (e) {
     print('ERROR:======>${e}');
@@ -575,14 +582,15 @@ Future<ResponseModel<dynamic>> insertCommentService(Map commentMap) async {
 ///@author: wuwenqiang
 ///@description: 获取模型列表
 /// @date: 2025-06-08 20:21
-Future<ResponseModel<List<dynamic>>> getModelListService() async {
+Future<ResponseModel<List<dynamic>>> getModelListService(
+    {String companyId = COMPANY_ID}) async {
   try {
-    Response response =
-    await dio.get(servicePath['getModelList']!,);
+    Response response = await dio.get(servicePath['getModelList']!,
+        queryParameters: {'companyId': companyId});
     return ResponseModel.fromJson(response.data);
   } catch (e) {
     print('ERROR:======>${e}');
-    throw Error();
+    return ResponseModel.fromJson(null);
   }
 }
 

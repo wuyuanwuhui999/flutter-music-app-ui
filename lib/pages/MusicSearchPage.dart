@@ -14,6 +14,8 @@ import '../component/TitleComponent.dart';
 import '../service/serverMethod.dart';
 import '../common/constant.dart';
 import '../provider/PlayerMusicProvider.dart';
+import '../model/AiModel.dart';
+import '../component/SelectDialogComponent.dart';
 
 
 class MusicSearchPage extends StatefulWidget {
@@ -38,10 +40,66 @@ class _SearchMusicPageState extends State<MusicSearchPage> {
   TextEditingController keywordController = TextEditingController();
   EasyRefreshController easyRefreshController = EasyRefreshController();
   late PlayerMusicProvider provider;
+  String searchMode = 'normal'; // 搜索模式：normal=普通搜索，smart=智能搜索
+  List<AiModel> modelList = []; // 智能搜索可选的模型列表
+  AiModel? activeModel; // 当前选中的模型
   @override
   void initState() {
     super.initState();
     getHistory();
+    useModelList();
+  }
+
+  ///@author: wuwenqiang
+  ///@description: 获取智能搜索的模型列表，第一条作为默认模型
+  ///@date: 2026-12-18 22:10
+  useModelList() {
+    if (modelList.isNotEmpty) return;
+    getModelListService().then((res) {
+      if (!mounted) return;
+      List<AiModel> models =
+          res.data.map((item) => AiModel.fromJson(item)).toList();
+      setState(() {
+        modelList = models;
+        activeModel = models.isNotEmpty ? models.first : null;
+      });
+    });
+  }
+
+  ///@author: wuwenqiang
+  ///@description: 点击标题选择搜索模式（普通搜索 / 智能搜索）
+  ///@date: 2026-12-18 22:10
+  useSearchMode() {
+    BottomSelectionDialog.show(
+      context: context,
+      options: ['普通搜索', '智能搜索'],
+      onTap: (String option, int index) {
+        setState(() {
+          searchMode = index == 1 ? 'smart' : 'normal';
+        });
+        if (searchMode == 'smart') useModelList();
+      },
+    );
+  }
+
+  ///@author: wuwenqiang
+  ///@description: 点击模型名称选择模型
+  ///@date: 2026-12-18 22:10
+  useModel() {
+    if (modelList.isEmpty) {
+      Fluttertoast.showToast(msg: "模型加载中，请稍后");
+      useModelList();
+      return;
+    }
+    BottomSelectionDialog.show(
+      context: context,
+      options: modelList.map((item) => item.modelName).toList(),
+      onTap: (String option, int index) {
+        setState(() {
+          activeModel = modelList[index];
+        });
+      },
+    );
   }
 
   getHistory() async {
@@ -64,17 +122,19 @@ class _SearchMusicPageState extends State<MusicSearchPage> {
   /// @date: 2024-01-27 16:46
   goSearch() {
     searchMusicService(
-            Uri.encodeComponent(keywordController.text), pageNum, pageSize)
+            Uri.encodeComponent(keywordController.text), pageNum, pageSize,
+            searchMode: searchMode,
+            modelId: searchMode == 'smart' ? activeModel?.id : null)
         .then((res) {
       setState(() {
         loading = false;
-        total = res.total!;
+        total = res.total ?? 0;
         for (var item in res.data) {
           musicList.add(MusicModel.fromJson(item));
         } // 顶部轮播组件数
       });
       easyRefreshController.finishLoad(success: true,noMore: musicList.length == total);
-    }).catchError(() {
+    }).catchError((err) {
       setState(() {
         loading = false;
       });
@@ -88,9 +148,13 @@ class _SearchMusicPageState extends State<MusicSearchPage> {
       backgroundColor: ThemeColors.background,
       body: SafeArea(
         top: true,
-        child: Container(
-            padding: ThemeStyle.paddingBox,
-            child: EasyRefresh(
+        child: Column(
+          children: [
+            buildTitleWidget(),
+            Expanded(
+              child: Container(
+                  padding: ThemeStyle.paddingBox,
+                  child: EasyRefresh(
               controller: easyRefreshController,
               footer: ClassicalFooter(
                 loadText: '上拉加载',
@@ -129,7 +193,87 @@ class _SearchMusicPageState extends State<MusicSearchPage> {
                         )
                 ],
               ),
-            )),
+                  ),
+                ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  ///@author: wuwenqiang
+  ///@description: 标题栏：返回 + 搜索模式（智能搜索时后面显示｜模型名称）
+  ///@date: 2026-12-18 22:10
+  Widget buildTitleWidget() {
+    return Container(
+      padding: ThemeStyle.padding,
+      decoration: BoxDecoration(color: ThemeColors.white),
+      child: Row(
+        children: [
+          InkWell(
+            onTap: () {
+              Navigator.of(context).pop();
+            },
+            child: Image.asset("lib/assets/images/icon_back.png",
+                width: ThemeSize.smallIcon, height: ThemeSize.smallIcon),
+          ),
+          Expanded(
+            child: Row(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                // 搜索模式（点击弹出 普通搜索 / 智能搜索）
+                InkWell(
+                  onTap: useSearchMode,
+                  child: Row(
+                    children: [
+                      Text(searchMode == 'smart' ? '智能搜索' : '普通搜索',
+                          style: TextStyle(fontSize: ThemeSize.middleFont)),
+                      SizedBox(width: ThemeSize.miniMargin),
+                      Image.asset("lib/assets/images/icon_down.png",
+                          width: ThemeSize.smallIcon * 0.7,
+                          height: ThemeSize.smallIcon * 0.7)
+                    ],
+                  ),
+                ),
+                // 智能搜索时显示「｜ 模型名称」
+                if (searchMode == 'smart') ...[
+                  SizedBox(width: ThemeSize.miniMargin),
+                  Text('｜',
+                      style: TextStyle(
+                          fontSize: ThemeSize.middleFont,
+                          color: ThemeColors.subTitle)),
+                  SizedBox(width: ThemeSize.miniMargin),
+                  InkWell(
+                    onTap: useModel,
+                    child: Row(
+                      children: [
+                        ConstrainedBox(
+                          constraints: BoxConstraints(maxWidth: 120),
+                          child: Text(
+                            activeModel?.modelName ?? '模型加载中',
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(fontSize: ThemeSize.smallFont),
+                          ),
+                        ),
+                        SizedBox(width: ThemeSize.miniMargin),
+                        // icon_arrow.png 本身是向右的，顺时针旋转90度变成向下
+                        RotatedBox(
+                            quarterTurns: 1,
+                            child: Image.asset(
+                                "lib/assets/images/icon_arrow.png",
+                                width: ThemeSize.smallIcon,
+                                height: ThemeSize.smallIcon))
+                      ],
+                    ),
+                  )
+                ]
+              ],
+            ),
+          ),
+          SizedBox(width: ThemeSize.smallIcon, height: ThemeSize.smallIcon)
+        ],
       ),
     );
   }
