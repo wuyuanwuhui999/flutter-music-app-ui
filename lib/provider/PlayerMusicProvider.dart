@@ -85,7 +85,7 @@ class PlayerMusicProvider with ChangeNotifier {
     bool ok = await loadMusicDetail();
     if (!ok) return false;
     _playing = true;
-    insertMusicRecordService(MusicRecordModel(musicId: music.id,version: _version,device: _device,platform:_platform));// 插入播放记录
+    insertMusicRecordService(MusicRecordModel(musicId: music.id,categoryId: music.categoryId,version: _version,device: _device,platform:_platform));// 插入播放记录
     LocalStorageUtils.setPlayMusic(music);
     _player.play(UrlSource(HOST + _localPlayUrl));
     notifyListeners();
@@ -203,7 +203,7 @@ class PlayerMusicProvider with ChangeNotifier {
     // 重复播放当前歌曲：直接用已缓存的播放地址，不再请求 getMusicDetail
     if(_musicModel == null || _localPlayUrl.isEmpty) return;
     _playing = true;
-    insertMusicRecordService(MusicRecordModel(musicId: _musicModel!.id,version: _version,device: _device,platform:_platform));// 插入播放记录
+    insertMusicRecordService(MusicRecordModel(musicId: _musicModel!.id,categoryId: _musicModel!.categoryId,version: _version,device: _device,platform:_platform));// 插入播放记录
     LocalStorageUtils.setPlayMusic(_musicModel!);
     _player.play(UrlSource(HOST + _localPlayUrl));
     notifyListeners();

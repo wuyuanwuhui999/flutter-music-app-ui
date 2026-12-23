@@ -28,6 +28,7 @@ class MusicModel extends ClassMusicParamsModel{
   int? duration; // 歌曲总时长（秒），由 getMusicDetail 下发
   bool? isPreview; // 是否试听（非会员播放会员歌曲时下发试听地址）
   int? needVip; // 是否需要会员：1=会员专享
+  int? categoryId; // 分类id（仅 getMusicListByCategoryId 返回，搜索/歌手列表没有）
   String? sourceName; // 歌曲来源
   String? sourceUrl; // 来源地址
   String? createTime; // 创建时间
@@ -63,6 +64,7 @@ class MusicModel extends ClassMusicParamsModel{
         this.duration, // 歌曲总时长（秒）
         this.isPreview, // 是否试听
         this.needVip, // 是否需要会员
+        this.categoryId, // 分类id（仅分类列表返回）
         this.sourceName, // 歌曲来源
         this.sourceUrl, // 来源地址
         this.createTime, // 创建时间
@@ -109,6 +111,7 @@ class MusicModel extends ClassMusicParamsModel{
         duration: _toInt(json["duration"]),
         isPreview: _toBool(json["isPreview"]),
         needVip: _toInt(json["needVip"]),
+        categoryId: _toInt(json["categoryId"]),
         sourceName: json["sourceName"],
         sourceUrl: json["sourceUrl"],
         createTime: json["createTime"],
@@ -165,6 +168,7 @@ class MusicModel extends ClassMusicParamsModel{
       "duration": musicModel.duration,
       "isPreview": musicModel.isPreview,
       "needVip": musicModel.needVip,
+      "categoryId": musicModel.categoryId,
       "sourceName": musicModel.sourceName,
       "sourceUrl": musicModel.sourceUrl,
       "createTime": musicModel.createTime,
