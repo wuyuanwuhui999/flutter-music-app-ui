@@ -329,13 +329,29 @@ Future<ResponseModel<List>> getMusicRecordService(
 }
 
 ///@author: wuwenqiang
-///@description: 获取我关注的歌手
+///@description: 插入播放记录（data 为播放记录 json 对象，从 data.id 取 recordId）
 /// @date: 2023-11-20 22:15
-Future<ResponseModel<int>> insertMusicRecordService(
+Future<ResponseModel<dynamic>> insertMusicRecordService(
     MusicRecordModel musicModel) async {
   try {
     Response response = await dio.post(servicePath['insertMusicRecord']!,
         data: musicModel.toMap());
+    return ResponseModel.fromJson(response.data);
+  } catch (e) {
+    print('ERROR:======>${e}');
+    return ResponseModel.fromJson(null);
+  }
+}
+
+///@author: wuwenqiang
+///@description: 上报播放时长（播放完成 / 切歌 / 退出 App 时调用）
+/// @date: 2026-12-25 10:00
+Future<ResponseModel<dynamic>> updateMusicRecordPlayDurationService(
+    int recordId, int playDuration) async {
+  try {
+    Response response = await dio.post(
+        servicePath['updateMusicRecordPlayDuration']!,
+        data: {'recordId': recordId, 'playDuration': playDuration});
     return ResponseModel.fromJson(response.data);
   } catch (e) {
     print('ERROR:======>${e}');

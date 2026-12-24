@@ -25,6 +25,7 @@ const servicePath = {
   'deleteFavoriteAuthor': '/service/music/deleteFavoriteAuthor/',// 删除我关注的歌手
   'getMusicRecord': '/service/music/getMusicRecord',// 获取播放记录
   'insertMusicRecord': '/service/music/insertMusicRecord',// 记录播放日志
+  'updateMusicRecordPlayDuration': '/service/music/updateMusicRecordPlayDuration',// 上报播放时长
   'insertMusicLike': '/service/music/insertMusicLike/',// 插入收藏
   'deleteMusicLike': '/service/music/deleteMusicLike/',// 删除收藏
   'getMusicLike': '/service/music/getMusicLike',// 查询我喜欢的歌曲

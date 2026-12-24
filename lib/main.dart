@@ -21,11 +21,43 @@ void main() {
   );
 }
 
-class MyApp extends StatelessWidget {
+class MyApp extends StatefulWidget {
   static final RouteObserver<PageRoute> routeObserver = RouteObserver<PageRoute>();
   MyApp() {
     Routes.initRoutes();
   }
+  @override
+  State<MyApp> createState() => _MyAppState();
+}
+
+class _MyAppState extends State<MyApp> with WidgetsBindingObserver {
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addObserver(this); // 监听 App 前后台切换（退出 App 上报播放时长）
+  }
+
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    super.dispose();
+  }
+
+  ///  @desc 播放中退出 App（切后台/销毁）时上报本次播放时长
+  ///  @date: 2026-12-25 10:00
+  ///  @author wuwenqiang
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.paused || state == AppLifecycleState.detached) {
+      try {
+        Provider.of<PlayerMusicProvider>(context, listen: false)
+            .reportPlayDuration();
+      } catch (e) {
+        print('ERROR:======>${e}');
+      }
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     return MaterialApp(

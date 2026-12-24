@@ -566,6 +566,7 @@ class MusicPlayerPageState extends State<MusicPlayerPage>
     onPlayerCompletionListener?.cancel();
     onPlayerCompletionListener =
         provider.player.onPlayerComplete.listen((event) {
+      provider.reportPlayDuration(); // 播放完成：上报本次播放时长
       if (!provider.isPreview && provider.loopMode == LoopModeEnum.REPEAT) {
         // 单曲循环：重播当前歌曲，复用已取到的播放地址，每播放一次上报一次播放记录
         provider.repeatPlayMusic();

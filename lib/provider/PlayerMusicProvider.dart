@@ -17,7 +17,12 @@ enum  LoopModeEnum {
 class PlayerMusicProvider with ChangeNotifier {
   MusicModel? _musicModel; // 正在播放的音乐
   bool _playing = false;
-  PlayerMusicProvider(this._musicModel);
+  PlayerMusicProvider(this._musicModel) {
+    // 记录本次已播放的秒数（取进度最大值：播放完成后进度可能归零）
+    _player.onPositionChanged.listen((Duration d) {
+      if (d.inSeconds > _playedDuration) _playedDuration = d.inSeconds;
+    });
+  }
   final AudioPlayer _player = AudioPlayer();
   List<MusicModel> _musicList = []; // 所有音乐
   List<MusicModel> _playMusicList = [];// 已经播放过的音乐
@@ -29,6 +34,8 @@ class PlayerMusicProvider with ChangeNotifier {
   int? _duration; // 当前歌曲总时长（秒），由 getMusicDetail 下发
   bool _isPreview = false; // 当前歌曲是否是试听
   int? _detailMusicId; // 已拿到详情的歌曲id，重复播放同一首歌不再请求
+  int? _recordId; // 本次播放记录id（insertMusicRecord 返回的 data.id）
+  int _playedDuration = 0; // 本次已播放的秒数（取播放进度最大值）
   late String _version;
   late String _device;
   final String _platform = '${Platform.operatingSystem} ${Platform.operatingSystemVersion}';
@@ -77,6 +84,67 @@ class PlayerMusicProvider with ChangeNotifier {
     return true;
   }
 
+  ///  @desc 重置本次播放记录（插入新记录前调用）
+  void _resetPlayRecord() {
+    _recordId = null;
+    _playedDuration = 0;
+  }
+
+  ///  @desc 插入播放记录，并保存返回的 recordId（用于上报播放时长）
+  ///  @date: 2026-12-25 10:00
+  ///  @author wuwenqiang
+  void _insertMusicRecord(MusicModel music) {
+    _resetPlayRecord();
+    insertMusicRecordService(MusicRecordModel(
+        musicId: music.id,
+        categoryId: music.categoryId,
+        version: _version,
+        device: _device,
+        platform: _platform)).then((res) {
+      if (res.status != SUCCESS || res.data == null) return;
+      // insertMusicRecord 返回的 data 是播放记录 json 对象，从中取 id 作为 recordId
+      dynamic data = res.data;
+      int? recordId;
+      if (data is Map) {
+        recordId = _toInt(data['id']);
+      } else {
+        recordId = _toInt(data);
+      }
+      if (recordId == null) return;
+      if (_musicModel?.id != music.id) return; // 响应回来时已切歌
+      _recordId = recordId;
+    });
+  }
+
+  int? _toInt(dynamic v) {
+    if (v == null) return null;
+    if (v is int) return v;
+    if (v is num) return v.toInt();
+    if (v is String) return int.tryParse(v.trim());
+    return null;
+  }
+
+  ///  @desc 上报本次播放时长：播放完成 / 切歌 / 退出 App 时调用
+  ///  @date: 2026-12-25 10:00
+  ///  @author wuwenqiang
+  Future<void> reportPlayDuration() async {
+    int? recordId = _recordId;
+    if (recordId == null) return; // 没有播放记录id，无法上报
+    int playDuration = _playedDuration;
+    if (playDuration <= 0) {
+      // 兜底：直接取当前播放进度（例如播放中退出 App）
+      try {
+        Duration? position = await _player.getCurrentPosition();
+        playDuration = position?.inSeconds ?? 0;
+      } catch (e) {
+        playDuration = 0;
+      }
+    }
+    _recordId = null; // 一条播放记录只上报一次
+    if (playDuration <= 0) return;
+    updateMusicRecordPlayDurationService(recordId, playDuration);
+  }
+
   ///  @desc 获取详情并播放当前歌曲（试听歌曲的 localPlayUrl 就是试听地址）
   ///  @return false 表示当前歌曲不可播放，调用方应切下一首
   Future<bool> playCurrentMusic() async {
@@ -85,7 +153,7 @@ class PlayerMusicProvider with ChangeNotifier {
     bool ok = await loadMusicDetail();
     if (!ok) return false;
     _playing = true;
-    insertMusicRecordService(MusicRecordModel(musicId: music.id,categoryId: music.categoryId,version: _version,device: _device,platform:_platform));// 插入播放记录
+    _insertMusicRecord(music); // 插入播放记录
     LocalStorageUtils.setPlayMusic(music);
     _player.play(UrlSource(HOST + _localPlayUrl));
     notifyListeners();
@@ -96,6 +164,7 @@ class PlayerMusicProvider with ChangeNotifier {
   ///  @data 2023-11-15 21:51
   ///  @author wuwenqiang
   void setPlayMusic(MusicModel musicModel, bool playing) {
+    reportPlayDuration(); // 切歌：先上报上一首的播放时长
     _musicModel = musicModel;
     _playing = playing;
     _resetMusicDetail(); // 换歌后重新获取详情
@@ -133,6 +202,7 @@ class PlayerMusicProvider with ChangeNotifier {
   ///  @data 2024-07-18 23:55
   ///  @author wuwenqiang
   void setClassifyMusic(List<MusicModel> musicList,MusicModel musicItem,int index,String classifyName){
+    reportPlayDuration(); // 切歌：先上报上一首的播放时长
     _musicModel = musicItem;
     _musicList = musicList;
     _classifyName = classifyName;
@@ -182,6 +252,7 @@ class PlayerMusicProvider with ChangeNotifier {
   ///  @author wuwenqiang
   void setPlayIndex(int playIndex){
     if(playIndex <= _musicList.length - 1 && playIndex >= 0){
+      reportPlayDuration(); // 切歌：先上报上一首的播放时长
       _musicModel = _musicList[playIndex];
       _playIndex = playIndex;
       _resetMusicDetail(); // 新歌需要重新请求 getMusicDetail
@@ -202,8 +273,9 @@ class PlayerMusicProvider with ChangeNotifier {
   void repeatPlayMusic(){
     // 重复播放当前歌曲：直接用已缓存的播放地址，不再请求 getMusicDetail
     if(_musicModel == null || _localPlayUrl.isEmpty) return;
+    reportPlayDuration(); // 播放完成/重播：先上报上一次播放的时长
     _playing = true;
-    insertMusicRecordService(MusicRecordModel(musicId: _musicModel!.id,categoryId: _musicModel!.categoryId,version: _version,device: _device,platform:_platform));// 插入播放记录
+    _insertMusicRecord(_musicModel!); // 插入播放记录
     LocalStorageUtils.setPlayMusic(_musicModel!);
     _player.play(UrlSource(HOST + _localPlayUrl));
     notifyListeners();
