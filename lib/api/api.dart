@@ -12,6 +12,7 @@ const servicePath = {
   'getKeywordMusic': '/service/music/getKeywordMusic',//获取搜索关键词
   'getMusicClassify': '/service/music/getMusicCategory',//获取分类歌曲（后端实际路由名为 getMusicCategory）
   'getMusicListByCategoryId': '/service/music/getMusicListByCategoryId',//获取分类音乐列表
+  'getRecommendMusic': '/service/music/getRecommendMusic',//猜你喜欢（播放热度榜，分页）
   'getMusicDetail': '/service/music/getMusicDetail',//获取歌曲详情（播放地址、总时长、是否试听）
   'getUserVipInfo': '/service/pay/getUserVipInfo',//查询当前用户会员情况（套餐/到期时间/是否会员/是否过期）
   'getVipPackageList': '/service/pay/getVipPackageList',//查询会员套餐列表

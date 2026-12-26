@@ -213,6 +213,21 @@ Future<ResponseModel<List<dynamic>>> getMusicListByClassifyIdService(
 }
 
 ///@author: wuwenqiang
+///@description: 猜你喜欢（播放热度榜，分页）
+/// @date: 2026-12-26 10:00
+Future<ResponseModel<List>> getRecommendMusicService(
+    int pageNum, int pageSize) async {
+  try {
+    Response response = await dio.get(
+        "${servicePath['getRecommendMusic']}?pageNum=$pageNum&pageSize=$pageSize");
+    return ResponseModel.fromJson(response.data);
+  } catch (e) {
+    print('ERROR:======>${e}');
+    return ResponseModel.fromJson(null);
+  }
+}
+
+///@author: wuwenqiang
 ///@description: 获取分类音乐列表
 /// @date: 2023-05-25 22:45
 Future<ResponseModel<List>> getMusicAuthorListByCategoryIdService(
